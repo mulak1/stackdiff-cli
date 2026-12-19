@@ -1,39 +1,34 @@
 /**
  * Deterministic root-DNS TXT / SPF / DMARC vendor signature matcher,
  * terminal sanitizer, and RFC 4180 CSV helpers.
- * Zero external dependencies.
+ * Loads vendor signatures from the open top-level `signatures.json` registry.
  */
+import fs from 'node:fs';
 
-export const VENDOR_SIGNATURES = Object.freeze([
-  { id: 'openai_enterprise', name: 'OpenAI Enterprise', category: 'AI', pattern: /openai-domain-verification=/i },
-  { id: 'anthropic_enterprise', name: 'Anthropic Claude', category: 'AI', pattern: /anthropic-domain-verification/i },
-  { id: 'perplexity_enterprise', name: 'Perplexity Enterprise', category: 'AI', pattern: /perplexity-domain-verification/i },
-  { id: 'okta', name: 'Okta', category: 'SSO', pattern: /okta-verification=|amazonses.*okta/i },
-  { id: 'snowflake', name: 'Snowflake', category: 'Data', pattern: /snowflake-domain-verification/i },
-  { id: 'vanta', name: 'Vanta', category: 'Security', pattern: /vanta-domain-verification=/i },
-  { id: 'drata', name: 'Drata', category: 'Security', pattern: /drata-domain-verification=/i },
-  { id: 'salesforce', name: 'Salesforce', category: 'CRM', pattern: /_spf\.salesforce\.com|pardot\d+=/i },
-  { id: 'hubspot', name: 'HubSpot', category: 'CRM', pattern: /hubspot-developer-verification=|include:\d+\.spf\d+\.hubspotemail\.net/i },
-  { id: 'stripe', name: 'Stripe', category: 'Billing', pattern: /stripe-verification=/i },
-  { id: 'atlassian', name: 'Atlassian', category: 'Productivity', pattern: /atlassian-domain-verification=/i },
-  { id: 'google_workspace', name: 'Google Workspace', category: 'Productivity', pattern: /google-site-verification=|include:_spf\.google\.com/i },
-  { id: 'microsoft_365', name: 'Microsoft 365', category: 'Productivity', pattern: /\bMS=ms\d+|include:spf\.protection\.outlook\.com/i },
-  { id: 'notion', name: 'Notion', category: 'Productivity', pattern: /notion-domain-verification=/i },
-  { id: 'slack', name: 'Slack', category: 'Collaboration', pattern: /slack-domain-verification=/i },
-  { id: 'figma', name: 'Figma', category: 'Design', pattern: /figma-domain-verification=/i },
-  { id: 'linear', name: 'Linear', category: 'Engineering', pattern: /linear-domain-verification=/i },
-  { id: 'datadog', name: 'Datadog', category: 'Observability', pattern: /datadog-domain-verification=/i },
-  { id: 'zendesk', name: 'Zendesk', category: 'Support', pattern: /mail\.zendesk\.com|zendeskverification=/i },
-  { id: 'intercom', name: 'Intercom', category: 'Support', pattern: /intercom-domain-verification=/i },
-  { id: 'rippling', name: 'Rippling', category: 'HRIS', pattern: /rippling-domain-verification=/i },
-  { id: 'sendgrid', name: 'SendGrid', category: 'Email', pattern: /include:sendgrid\.net/i },
-  { id: 'postmark', name: 'Postmark', category: 'Email', pattern: /spf\.mtasv\.net/i },
-  { id: 'aws_ses', name: 'Amazon SES', category: 'Email', pattern: /include:amazonses\.com/i },
-  { id: 'docusign', name: 'DocuSign', category: 'Legal', pattern: /docusign=/i },
-  { id: 'miro', name: 'Miro', category: 'Collaboration', pattern: /miro-verification=/i },
-  { id: 'canva', name: 'Canva', category: 'Design', pattern: /canva-site-verification=/i },
-  { id: 'cursor', name: 'Cursor', category: 'AI', pattern: /cursor-domain-verification/i },
-]);
+const RAW_REGISTRY = JSON.parse(
+  fs.readFileSync(new URL('../signatures.json', import.meta.url), 'utf8')
+);
+
+export const VENDOR_SIGNATURES = Object.freeze(
+  (RAW_REGISTRY.signatures || []).map((entry, idx) => {
+    if (!entry || typeof entry !== 'object') {
+      throw new Error(`Invalid signature entry at index ${idx}`);
+    }
+    if (typeof entry.id !== 'string' || !entry.id.trim()) {
+      throw new Error(`Missing signature id at index ${idx}`);
+    }
+    if (typeof entry.pattern !== 'string' || !entry.pattern.trim()) {
+      throw new Error(`Missing or empty regex pattern for signature "${entry.id}"`);
+    }
+    return Object.freeze({
+      id: entry.id.trim(),
+      name: String(entry.name || entry.id).trim(),
+      category: String(entry.category || 'SaaS').trim(),
+      confidence: entry.confidence || 'verification_token',
+      pattern: new RegExp(entry.pattern, 'i'),
+    });
+  })
+);
 
 const DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const PRIVATE_SUFFIXES = ['.local', '.localhost', '.internal', '.lan', '.home', '.arpa'];
@@ -54,7 +49,7 @@ export function sanitizeTerminalText(value) {
 export function normalizeDomain(rawInput) {
   if (typeof rawInput !== 'string') return null;
   let candidate = rawInput.trim().toLowerCase();
-  if (!candidate || candidate.length > 253) return null;
+  if (!candidate || candidate.length > 2048) return null;
 
   if (/[\s@]/.test(candidate)) return null;
 
@@ -95,7 +90,7 @@ export function decodeTxtRecords(txtRecords, dmarcRecords = []) {
   for (const sig of VENDOR_SIGNATURES) {
     const hit = cleanTxt.find((line) => sig.pattern.test(line));
     if (hit) {
-      matched.push({ id: sig.id, name: sig.name, category: sig.category });
+      matched.push({ id: sig.id, name: sig.name, category: sig.category, confidence: sig.confidence });
       proofs[sig.id] = hit.length > 140 ? `${hit.slice(0, 137)}...` : hit;
     }
   }

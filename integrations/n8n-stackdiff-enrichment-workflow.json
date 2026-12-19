@@ -1,0 +1,91 @@
+{
+  "name": "StackDiffDNS Root-DNS AI & SaaS Enrichment",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "When clicking Execute Workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "domain",
+              "value": "brex.com"
+            }
+          ]
+        }
+      },
+      "id": "set-domain",
+      "name": "Set Target Domain",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://stackdiffdns.io/api/stackdiff/clay-feed?domain={{ encodeURIComponent($json.domain) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "http-stackdiff",
+      "name": "StackDiffDNS Clay HTTP API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ ($json.aiVendors || []).length }}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "if-has-ai",
+      "name": "Has Enterprise AI Stack?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [920, 300]
+    }
+  ],
+  "connections": {
+    "When clicking Execute Workflow": {
+      "main": [[{ "node": "Set Target Domain", "type": "main", "index": 0 }]]
+    },
+    "Set Target Domain": {
+      "main": [[{ "node": "StackDiffDNS Clay HTTP API", "type": "main", "index": 0 }]]
+    },
+    "StackDiffDNS Clay HTTP API": {
+      "main": [[{ "node": "Has Enterprise AI Stack?", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "source": "https://github.com/mulak1/stackdiff-cli",
+    "docs": "https://stackdiffdns.io/blog/clay-http-api-dns-txt-enrichment-without-builtwith-credits"
+  }
+}
