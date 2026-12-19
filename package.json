@@ -1,0 +1,33 @@
+{
+  "name": "stackdiff-cli",
+  "version": "1.0.0",
+  "description": "Zero-dependency RFC 8484 DNS-over-HTTPS CLI & Clay HTTP API enrichment template for detecting enterprise AI (OpenAI, Claude, Perplexity), SSO (Okta), and SaaS stacks from root DNS TXT records.",
+  "type": "module",
+  "bin": {
+    "stackdiff": "./bin/stackdiff.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "keywords": [
+    "clay",
+    "revops",
+    "gtm-engineering",
+    "technographics",
+    "dns",
+    "doh",
+    "txt-records",
+    "enrichment",
+    "cli",
+    "stackdiffdns"
+  ],
+  "homepage": "https://stackdiffdns.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mulak1/stackdiff-cli.git"
+  },
+  "license": "MIT"
+}

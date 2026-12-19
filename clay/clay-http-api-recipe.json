@@ -1,0 +1,24 @@
+{
+  "schema": "clay-http-api-enrichment-v1",
+  "name": "StackDiffDNS Root-DNS Technographic Enrichment",
+  "method": "GET",
+  "endpoint": "https://stackdiffdns.io/api/stackdiff/clay-feed?domain={{Domain}}",
+  "headers": {
+    "Accept": "application/json"
+  },
+  "optionalProHeaders": {
+    "X-ExactBaseline-License": "EBPRO-REPLACE-WITH-LICENSE-KEY"
+  },
+  "fieldMappings": {
+    "ai_vendors": "{{response.aiVendors}}",
+    "all_vendors": "{{response.vendors}}",
+    "txt_record_count": "{{response.txtRecordCount}}",
+    "vendor_details": "{{response.vendorDetails}}",
+    "queried_at_utc": "{{response.queriedAtUtc}}"
+  },
+  "rateLimits": {
+    "freeSingleDomain": "30 requests/min (no API key required)",
+    "proFeed": "120 requests/min + full corporate segment JSON ($49/mo at https://stackdiffdns.io/)"
+  },
+  "docs": "https://stackdiffdns.io/blog/clay-http-api-dns-txt-enrichment-without-builtwith-credits"
+}
